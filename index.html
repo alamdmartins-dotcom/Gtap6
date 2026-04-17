@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>App Tático Completo</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#000;
+color:#fff;
+}
+
+.page{display:none;padding:18px;}
+.active{display:block;}
+
+.card{
+background:#111;
+padding:15px;
+margin-bottom:15px;
+border-radius:12px;
+border:1px solid #222;
+}
+
+input{
+width:100%;
+padding:10px;
+margin-top:8px;
+border:none;
+border-radius:8px;
+background:#1a1a1a;
+color:#fff;
+outline:none;
+}
+
+button{
+width:100%;
+padding:10px;
+margin-top:10px;
+border:none;
+border-radius:8px;
+background:#b30000;
+color:#fff;
+font-weight:bold;
+cursor:pointer;
+}
+
+button:hover{background:#ff0000;}
+
+.item{
+background:#1a1a1a;
+padding:8px 10px;
+margin:6px 0;
+border-radius:8px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+font-size:14px;
+}
+
+.x{
+background:#444;
+border:none;
+color:#fff;
+padding:3px 8px;
+border-radius:6px;
+cursor:pointer;
+font-size:12px;
+width:auto;
+}
+
+.nav{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+display:flex;
+background:#000;
+border-top:1px solid #222;
+}
+
+.nav button{
+flex:1;
+border-radius:0;
+background:#000;
+font-size:11px;
+}
+
+.nav button:hover{
+background:#b30000;
+}
+</style>
+</head>
+
+<body>
+
+<!-- JOGO -->
+<div id="homePage" class="page active">
+<div class="card">
+<h2>📍 Jogo</h2>
+
+<input id="endereco" placeholder="Local">
+<input id="data" placeholder="Data">
+<input id="hora" placeholder="Hora">
+
+<button onclick="salvarJogo()">Salvar</button>
+</div>
+</div>
+
+<!-- CONFIRMADOS -->
+<div id="playersPage" class="page">
+<div class="card">
+
+<h2>👥 Confirmados</h2>
+
+<input id="nomeInput" placeholder="Digite o nome">
+<button onclick="addNome()">Adicionar</button>
+
+<button onclick="sortear()">🎲 Sortear Times</button>
+
+<div id="lista"></div>
+
+<h3>🔵 Time Azul</h3>
+<ul id="azul"></ul>
+
+<h3>🔴 Time Vermelho</h3>
+<ul id="vermelho"></ul>
+
+</div>
+</div>
+
+<!-- MISSÃO -->
+<div id="missionPage" class="page">
+<div class="card">
+<h2>🎯 Missão</h2>
+
+<input id="missaoInput" oninput="salvarMissao()">
+<p id="missao"></p>
+</div>
+</div>
+
+<!-- OBS -->
+<div id="obsPage" class="page">
+<div class="card">
+<h2>📝 Observação</h2>
+
+<input id="obsInput" oninput="salvarObs()">
+<p id="obs"></p>
+</div>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+<button onclick="go('homePage')">Jogo</button>
+<button onclick="go('playersPage')">Confirmados</button>
+<button onclick="go('missionPage')">Missão</button>
+<button onclick="go('obsPage')">Obs</button>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+getFirestore,
+doc,
+getDoc,
+setDoc,
+updateDoc,
+onSnapshot
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyAiJF3dtQwHprw24xWI5WZyU_GBYlOJyaI",
+authDomain: "gtap-2f0b5.firebaseapp.com",
+projectId: "gtap-2f0b5",
+storageBucket: "gtap-2f0b5.appspot.com",
+messagingSenderId: "195204631598",
+appId: "1:195204631598:web:0883e9893ff3e4c3a363bf"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const ref = doc(db,"app","dados");
+
+let cache = {};
+
+/* INIT */
+async function init(){
+const snap = await getDoc(ref);
+if(!snap.exists()){
+await setDoc(ref,{
+nomes:[],
+missoes:"",
+observacoes:"",
+endereco:"",
+data:"",
+hora:"",
+sorteio:{
+timeAzul:[],
+timeVermelho:[]
+}
+});
+}
+}
+init();
+
+/* REALTIME */
+onSnapshot(ref,(snap)=>{
+cache = snap.data();
+render();
+});
+
+/* RENDER */
+function render(){
+
+document.getElementById("missaoInput").value = cache?.missoes || "";
+document.getElementById("obsInput").value = cache?.observacoes || "";
+
+document.getElementById("missao").innerText = cache?.missoes || "";
+document.getElementById("obs").innerText = cache?.observacoes || "";
+
+/* LISTA */
+const lista = document.getElementById("lista");
+lista.innerHTML = "";
+
+const nomes = cache?.nomes || [];
+
+if(nomes.length === 0){
+lista.innerHTML = "<p style='color:#888'>Nenhum jogador</p>";
+}
+
+nomes.forEach(nome => {
+
+const div = document.createElement("div");
+div.className = "item";
+
+const text = document.createElement("span");
+text.innerText = nome;
+
+const btn = document.createElement("button");
+btn.className = "x";
+btn.innerText = "X";
+
+btn.onclick = async () => {
+let nomesAtual = cache?.nomes || [];
+nomesAtual = nomesAtual.filter(n => n !== nome);
+await updateDoc(ref,{nomes: nomesAtual});
+};
+
+div.appendChild(text);
+div.appendChild(btn);
+
+lista.appendChild(div);
+
+});
+
+/* TIMES */
+const azul = document.getElementById("azul");
+const vermelho = document.getElementById("vermelho");
+
+if(azul && vermelho){
+
+azul.innerHTML = "";
+vermelho.innerHTML = "";
+
+(cache?.sorteio?.timeAzul || []).forEach(n=>{
+let li = document.createElement("li");
+li.innerText = n;
+azul.appendChild(li);
+});
+
+(cache?.sorteio?.timeVermelho || []).forEach(n=>{
+let li = document.createElement("li");
+li.innerText = n;
+vermelho.appendChild(li);
+});
+}
+
+}
+
+/* ADD NOME */
+window.addNome = async function(){
+
+const input = document.getElementById("nomeInput");
+const nome = input.value.trim();
+
+if(!nome) return;
+
+let nomes = cache?.nomes || [];
+
+if(!nomes.includes(nome)){
+nomes.push(nome);
+}
+
+await updateDoc(ref,{nomes});
+
+input.value = "";
+};
+
+/* SORTEIO */
+window.sortear = async function(){
+
+const snap = await getDoc(ref);
+let nomes = snap.data()?.nomes || [];
+
+if(nomes.length < 2){
+alert("Precisa de pelo menos 2 jogadores");
+return;
+}
+
+for(let i = nomes.length - 1; i > 0; i--){
+const j = Math.floor(Math.random() * (i + 1));
+[nomes[i], nomes[j]] = [nomes[j], nomes[i]];
+}
+
+let meio = Math.ceil(nomes.length / 2);
+
+await updateDoc(ref,{
+sorteio:{
+timeAzul: nomes.slice(0, meio),
+timeVermelho: nomes.slice(meio)
+}
+});
+
+alert("Times sorteados!");
+};
+
+/* JOGO */
+window.salvarJogo = async function(){
+await updateDoc(ref,{
+endereco:document.getElementById("endereco").value,
+data:document.getElementById("data").value,
+hora:document.getElementById("hora").value
+});
+};
+
+/* MISSÃO */
+window.salvarMissao = async function(){
+await updateDoc(ref,{
+missoes:document.getElementById("missaoInput").value
+});
+};
+
+/* OBS */
+window.salvarObs = async function(){
+await updateDoc(ref,{
+observacoes:document.getElementById("obsInput").value
+});
+};
+
+/* NAV */
+window.go = function(page){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+document.getElementById(page).classList.add("active");
+render();
+};
+
+</script>
+
+</body>
+</html>
